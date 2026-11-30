@@ -1,3 +1,6 @@
+# v4.8.7 (30.11.2026)
+## Build
+- the logo is now always built as assets/logo_v4.png (without hash), so it can be replaced on the server
 # v4.8.6 (30.11.2026)
 ## Docs
 - help links in the app now point to the README of the fork binford6000/fhemApp
