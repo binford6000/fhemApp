@@ -1535,7 +1535,7 @@ sub StopLoop
   run on the same computer as FHEM and FHEM should deliver the FHEMApp-UI (recommended) then The 
   installation can be performed by a FHEMAPP device itself locally.<br><br>
 
-  For more information and detailed instructions, see FHEMApp on github: <a href="https://github.com/binford6000/fhemApp">https://github.com/binford6000/fhemApp</a>
+  For more information and detailed instructions, see FHEMApp on github: <a href="https://github.com/jemu75/fhemApp">https://github.com/jemu75/fhemApp</a>
   <br><br>
 
   <a id="FHEMAPP-define"></a>
@@ -1671,7 +1671,7 @@ sub StopLoop
   für die Auslieferung der FHEMApp UI - Anwendung sein (das ist die bevorzuge Methode), so kann ein FHEMAPP-Device diese
   lokale Installation selbst vornehemen.<br><br>
 
-  Für weitere Informationen und die FHEMApp-Dokumentation siehe FHEMApp auf github: <a href="https://github.com/binford6000/fhemApp">https://github.com/binford6000/fhemApp</a>
+  Für weitere Informationen und die FHEMApp-Dokumentation siehe FHEMApp auf github: <a href="https://github.com/jemu75/fhemApp">https://github.com/jemu75/fhemApp</a>
   <br><br>
 
   <a id="FHEMAPP-define"></a>

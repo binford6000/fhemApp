@@ -1,6 +1,6 @@
 # v4.8.6 (30.11.2026)
 ## Docs
-- help links in the app and in the FHEMAPP commandref now point to the fork binford6000/fhemApp
+- help links in the app now point to the README of the fork binford6000/fhemApp
 # v4.8.5 (30.11.2026)
 ## Chart
 - get: devicekeys are now also replaced in the column spec (e.g. sensor\:occupancy), so DbLog devices can be used in templates
