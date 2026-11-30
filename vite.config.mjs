@@ -27,6 +27,11 @@ export default defineConfig({
   },
   base: '',
   build: {
-    outDir: 'www/fhemapp4'
+    outDir: 'www/fhemapp4',
+    rollupOptions: {
+      output: {
+        assetFileNames: (assetInfo) => assetInfo.name === 'logo_v4.png' ? 'assets/logo_v4.png' : 'assets/[name]-[hash][extname]'
+      }
+    }
   }
 })
