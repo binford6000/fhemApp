@@ -618,6 +618,12 @@ Parameter|Default|Beschreibung|
 
 Bei Verwendung der FHEM-Anweisung `get` können statt fester Datumsangaben im ISO-Format auch Offsetwerte verwendet werden. z.B. `get log1 - - -14 0 4\:level` Dabei entspricht `-14` dem aktuellen Datum - 14 Tage und `0` dem aktuellen Datum. Da in der FHEM-Anweisung `get` auch Doppelpunkte zum Einsatz kommen ist die Schreibweise `\:` innerhalb der Anweisung zu beachten. (siehe auch [Ersetzungen](#ersetzungen)) Das Ergebnis der `get` Anweisung muss immer zwei Spalten zurückgeben. Die linke Spalte muss den Zeitstempel und die rechte Spalte den zugehörigen Zahlenwert enthalten. 
 
+Devicekeys werden in der `get` Anweisung sowohl für das Log-Device (z.B. `get chart ...`) als auch im ersten Teil jeder Spaltendefinition ersetzt. Damit lässt sich ein DbLog-Device in einer Vorlage verwenden, z.B. `get dblog - - -1 0 sensor\:occupancy`. Dabei werden `dblog` und `sensor` durch die im Panel zugeordneten Devices ersetzt.
+
+Die Zeitangabe *bis* umfasst den kompletten Tag (`_23:59:59`), damit auch DbLog-Devices die Werte des aktuellen Tages liefern.
+
+Enthält die rechte Spalte keinen Zahlenwert, werden Schaltzustände umgerechnet: `on`, `true`, `open` ergeben `1`, `off`, `false`, `closed` ergeben `0` (Groß-/Kleinschreibung egal). Andere Werte werden ignoriert. Bei solchen Datenreihen wird der letzte Zustand bis zum aktuellen Zeitpunkt fortgeschrieben. Für eine Darstellung als Zustandsverlauf eignet sich in [chart-options](#level-element-chart-options) z.B. `{"series":[{"step":"end","showSymbol":false}],"yAxis":{"min":0,"max":1,"interval":1}}`.
+
 Die Daten aus der Definition werden an das EChart Object-Modell an folgende Stellen übergeben:
 ``` 
 { 

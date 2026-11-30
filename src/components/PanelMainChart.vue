@@ -56,6 +56,31 @@
         return res.toISOString().split('T')[0]        
     }
 
+    function getDeviceName(key) {
+        for(const device of props.devices || []) {
+            if(device.split(':')[0] === key) return device.split(':').slice(1).join(':')
+        }
+
+        return key
+    }
+
+    function replaceSpecKey(spec) {
+        let parts = spec.split(':')
+
+        parts[0] = getDeviceName(parts[0])
+
+        return parts.join(':')
+    }
+
+    function stateToNumber(state) {
+        let s = String(state).trim().toLowerCase()
+
+        if(['on', 'true', 'open', 'opened'].includes(s)) return 1
+        if(['off', 'false', 'closed', 'close'].includes(s)) return 0
+
+        return null
+    }
+
     async function loadData() {
         let defs = fhem.handleDefs(props.el.serie, ['data', 'name', 'digits', 'suffix', 'type'], [null, '', 0, '', 'line'], true),
             cmd,
@@ -65,6 +90,8 @@
             ts,
             val,
             data,
+            isState,
+            end,
             xAxisType,
             res = []
 
@@ -74,26 +101,40 @@
                     xAxisType = 'time'
                     cmd = def.data.split(' ')
 
-                    for(const device of props.devices) if(device.split(':')[0] === cmd[1]) cmd[1] = device.split(':')[1]
-                    cmd[4] = getDate(cmd[4], true)
-                    cmd[5] = getDate(cmd[5], false)
+                    cmd[1] = getDeviceName(cmd[1])
+                    for(let i = 6; i < cmd.length; i++) cmd[i] = replaceSpecKey(cmd[i])
+                    cmd[4] = getDate(cmd[4], true) + '_00:00:00'
+                    cmd[5] = getDate(cmd[5], false) + '_23:59:59'
 
                     logData = await fhem.request('text', cmd.join(' '))
-                    
+
                     data = []
-                    if(logData) rows = logData.split('\n')
+                    rows = logData ? logData.split('\n') : []
+                    isState = false
 
                     if(rows.length > 0) {
                         for(const row of rows) {
                             cols = row.split(' ')
-                            
+
                             if(cols.length > 1) {
                                 ts = new Date(cols[0].replace('_','T'))
-                                val = parseFloat(cols[1]).toFixed(def.digits)
+                                val = parseFloat(cols[1])
 
-                                data.push([ts, val])
+                                if(isNaN(val)) {
+                                    val = stateToNumber(cols[1])
+                                    if(val === null) continue
+                                    isState = true
+                                }
+
+                                data.push([ts, val.toFixed(def.digits)])
                             }
                         }
+                    }
+
+                    if(isState && data.length > 0) {
+                        end = new Date(cmd[5].replace('_','T'))
+                        if(end > new Date()) end = new Date()
+                        if(end > data[data.length - 1][0]) data.push([end, data[data.length - 1][1]])
                     }
                 } else if(/^\[.*\]/.test(def.data)) {
                     data = fhem.stringToJson(def.data)
