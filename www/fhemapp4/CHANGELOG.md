@@ -1,3 +1,9 @@
+# v4.8.5 (30.11.2026)
+## Chart
+- get: devicekeys are now also replaced in the column spec (e.g. sensor\:occupancy), so DbLog devices can be used in templates
+- get: the to-date now covers the whole day (_23:59:59), DbLog returns values of the current day
+- get: state values on/off, true/false, open/closed are converted to 1/0 and the last state is extended to now; other non-numeric values are skipped
+- Bugfix: a serie with an empty get result showed the data of the previous serie
 # v4.8.4 (13.11.2026)
 ## Menu
 - property current: new option convert regExp to highlight menu items by pattern (current value contains the item text)
