@@ -75,8 +75,8 @@
     function stateToNumber(state) {
         let s = String(state).trim().toLowerCase()
 
-        if(['on', 'true', 'open', 'opened'].includes(s)) return 1
-        if(['off', 'false', 'closed', 'close'].includes(s)) return 0
+        if(['on', 'true', 'open', 'opened', 'yes'].includes(s)) return 1
+        if(['off', 'false', 'closed', 'close', 'no'].includes(s)) return 0
 
         return null
     }
