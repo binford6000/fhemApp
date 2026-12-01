@@ -32,6 +32,12 @@
 
     let data = []
 
+    const chartLocale = computed(() => {
+        let lang = String(i18n.locale.value || 'en').split('-')[0].toUpperCase()
+
+        return { locale: ['DE', 'FR', 'ES'].includes(lang) ? lang : 'EN' }
+    })
+
     const chartStyle = computed(() => {
         loadSeries()
 
@@ -303,6 +309,6 @@
 
     <div :style="chartStyle">
         <v-skeleton-loader v-if="!chart.loaded" type="text, image, text" />
-        <v-chart v-if="chart.loaded" :option="option" :theme="theme.global.name.value === 'dark' ? 'dark' : 'light'" autoresize />
+        <v-chart v-if="chart.loaded" :option="option" :init-options="chartLocale" :theme="theme.global.name.value === 'dark' ? 'dark' : 'light'" autoresize />
     </div>
 </template>
