@@ -1,3 +1,9 @@
+# v4.8.9 (01.12.2026)
+## Chart
+- get: offsets with suffix h define hours relative to now (e.g. -24h 0 for the last 24 hours)
+- the x-axis always shows the requested period (capped at now), xAxis.min/max in options override it
+- state series start with the last state before the period (look-back max. 7 days)
+- each serie uses its own period, dates chosen in the maximized view override all series
 # v4.8.8 (01.12.2026)
 ## Chart
 - get: state values yes/no are converted to 1/0
