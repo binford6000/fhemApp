@@ -1,3 +1,6 @@
+# v4.8.8 (01.12.2026)
+## Chart
+- get: state values yes/no are converted to 1/0
 # v4.8.7 (30.11.2026)
 ## Build
 - the logo is now always built as assets/logo_v4.png (without hash), so it can be replaced on the server
