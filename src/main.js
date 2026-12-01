@@ -18,6 +18,14 @@ import { createI18n } from 'vue-i18n'
 import messages from '@intlify/unplugin-vue-i18n/messages'
 
 import "echarts"
+import { registerLocale } from "echarts"
+import langDE from "echarts/i18n/langDE-obj.js"
+import langFR from "echarts/i18n/langFR-obj.js"
+import langES from "echarts/i18n/langES-obj.js"
+
+registerLocale("DE", langDE)
+registerLocale("FR", langFR)
+registerLocale("ES", langES)
 
 const vuetify = createVuetify({
     locale: {

@@ -1,3 +1,6 @@
+# v4.8.10 (01.12.2026)
+## Chart
+- date and time labels follow the app language (de, fr, es, otherwise en)
 # v4.8.9 (01.12.2026)
 ## Chart
 - get: offsets with suffix h define hours relative to now (e.g. -24h 0 for the last 24 hours)
