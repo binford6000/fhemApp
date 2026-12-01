@@ -24,8 +24,11 @@
         to: null,
         fromMenu: false,
         toMenu: false,
+        picked: false,
         loaded: false
     })
+
+    const lookBackHours = 168
 
     let data = []
 
@@ -40,20 +43,59 @@
     }
 
     function getDate(val, from) {
-        let res
+        let res,
+            hours = String(val).match(/^(-?\d+(?:\.\d+)?)h$/)
 
-        if(chart.value.from && from) res = chart.value.from
-        if(chart.value.to && !from) res = chart.value.to
+        if(chart.value.picked) {
+            res = new Date(from ? chart.value.from : chart.value.to)
+        } else if(hours) {
+            return new Date(Date.now() + Number(hours[1]) * 3600000)
+        } else if(!isNaN(val)) {
+            res = new Date()
+            res.setDate(res.getDate() + (Number(val) || 0))
+        } else {
+            res = new Date(/.*T.*/.test(val) ? val : val + 'T00:00:00')
+        }
 
-        if(!res && !isNaN(val)) res = (d => new Date(d.setDate(d.getDate() + (Number(val) || 0))))(new Date) 
-        if(!res) res = new Date(/.*T.*/.test(val) ? val : val + 'T00:00:00')
+        if(from) {
+            res.setHours(0, 0, 0, 0)
+        } else {
+            res.setHours(23, 59, 59, 0)
+        }
 
-        if(!chart.value.from && from) chart.value.from = res
-        if(!chart.value.to && !from) chart.value.to = res
+        return res
+    }
 
-        res = new Date(res.getTime() - (res.getTimezoneOffset() * 60 * 1000))
+    function toFhemDate(val) {
+        let res = new Date(val.getTime() - (val.getTimezoneOffset() * 60 * 1000))
 
-        return res.toISOString().split('T')[0]        
+        return res.toISOString().slice(0, 19).replace('T', '_')
+    }
+
+    function parseLog(logData, digits) {
+        let res = { data: [], isState: false },
+            cols,
+            ts,
+            val
+
+        for(const row of logData ? logData.split('\n') : []) {
+            cols = row.split(' ')
+
+            if(cols.length > 1 && !/^#/.test(cols[0])) {
+                ts = new Date(cols[0].replace('_','T'))
+                val = parseFloat(cols[1])
+
+                if(isNaN(val)) {
+                    val = stateToNumber(cols[1])
+                    if(val === null) continue
+                    res.isState = true
+                }
+
+                res.data.push([ts, val.toFixed(digits)])
+            }
+        }
+
+        return res
     }
 
     function getDeviceName(key) {
@@ -84,65 +126,63 @@
     async function loadData() {
         let defs = fhem.handleDefs(props.el.serie, ['data', 'name', 'digits', 'suffix', 'type'], [null, '', 0, '', 'line'], true),
             cmd,
-            logData,
-            rows = [],
-            cols,
-            ts,
-            val,
+            log,
+            prev,
             data,
-            isState,
+            from,
+            to,
             end,
             xAxisType,
             res = []
 
         if(defs.length > 0) {
             for(const def of defs) {
+                from = null
+                to = null
+
                 if(/^get.*/.test(def.data)) {
                     xAxisType = 'time'
                     cmd = def.data.split(' ')
 
                     cmd[1] = getDeviceName(cmd[1])
                     for(let i = 6; i < cmd.length; i++) cmd[i] = replaceSpecKey(cmd[i])
-                    cmd[4] = getDate(cmd[4], true) + '_00:00:00'
-                    cmd[5] = getDate(cmd[5], false) + '_23:59:59'
 
-                    logData = await fhem.request('text', cmd.join(' '))
+                    from = getDate(cmd[4], true)
+                    to = getDate(cmd[5], false)
+                    end = to > new Date() ? new Date() : to
 
-                    data = []
-                    rows = logData ? logData.split('\n') : []
-                    isState = false
+                    if(!chart.value.picked) {
+                        chart.value.from = from
+                        chart.value.to = to
+                    }
 
-                    if(rows.length > 0) {
-                        for(const row of rows) {
-                            cols = row.split(' ')
+                    cmd[4] = toFhemDate(from)
+                    cmd[5] = toFhemDate(to)
 
-                            if(cols.length > 1) {
-                                ts = new Date(cols[0].replace('_','T'))
-                                val = parseFloat(cols[1])
+                    log = parseLog(await fhem.request('text', cmd.join(' ')), def.digits)
+                    data = log.data
 
-                                if(isNaN(val)) {
-                                    val = stateToNumber(cols[1])
-                                    if(val === null) continue
-                                    isState = true
-                                }
+                    if(log.isState || data.length === 0) {
+                        cmd[4] = toFhemDate(new Date(from.getTime() - lookBackHours * 3600000))
+                        cmd[5] = toFhemDate(new Date(from.getTime() - 1000))
 
-                                data.push([ts, val.toFixed(def.digits)])
-                            }
+                        prev = parseLog(await fhem.request('text', cmd.join(' ')), def.digits)
+
+                        if(prev.isState && prev.data.length > 0 && (log.isState || data.length === 0)) {
+                            data.unshift([from, prev.data[prev.data.length - 1][1]])
+                            log.isState = true
                         }
                     }
 
-                    if(isState && data.length > 0) {
-                        end = new Date(cmd[5].replace('_','T'))
-                        if(end > new Date()) end = new Date()
-                        if(end > data[data.length - 1][0]) data.push([end, data[data.length - 1][1]])
-                    }
+                    if(log.isState && data.length > 0 && end > data[data.length - 1][0]) data.push([end, data[data.length - 1][1]])
+
                 } else if(/^\[.*\]/.test(def.data)) {
                     data = fhem.stringToJson(def.data)
                 } else {
                     data = [fhem.replacer('%n(' + def.digits + ')', def.data, true)]
                 }
 
-                res.push({ xAxisType: xAxisType, type: def.type, name: def.name, digits: def.digits, suffix: def.suffix, data })
+                res.push({ xAxisType: xAxisType, type: def.type, name: def.name, digits: def.digits, suffix: def.suffix, from, to, data })
             }
         }
 
@@ -163,6 +203,7 @@
         options = JSON.parse(JSON.stringify(fhem.getEl(props.el, ['options']) || {})),
         options2 = JSON.parse(JSON.stringify(fhem.getEl(props.el, ['options2']) || {})),
         opts = Object.assign(preset, /=maximized$/.test(fhem.app.currentView) && Object.keys(options2).length > 0 ? options2 : options ),
+        range = { from: null, to: null },
         label
 
         chart.value.fromMenu = false
@@ -170,6 +211,14 @@
         chart.value.loaded = false
 
         data = await loadData()
+
+        for(const serie of data) {
+            if(serie.from && (!range.from || serie.from < range.from)) range.from = serie.from
+            if(serie.to && (!range.to || serie.to > range.to)) range.to = serie.to
+        }
+
+        if(range.from && opts.xAxis.min === undefined) opts.xAxis.min = range.from.getTime()
+        if(range.to && opts.xAxis.max === undefined) opts.xAxis.max = Math.min(range.to.getTime(), Date.now())
 
         for(const [ idx, serie ] of Object.entries(data)) {
             label = { 
@@ -223,7 +272,7 @@
                 <v-date-picker 
                     v-model="chart.from" 
                     color="secondary" 
-                    @update:model-value="loadSeries()">
+                    @update:model-value="chart.picked = true; loadSeries()">
                 </v-date-picker>
             </v-locale-provider>
         </v-menu>
@@ -246,7 +295,7 @@
                 <v-date-picker 
                     v-model="chart.to" 
                     color="secondary" 
-                    @update:model-value="loadSeries()">
+                    @update:model-value="chart.picked = true; loadSeries()">
                 </v-date-picker>
             </v-locale-provider>
         </v-menu>
