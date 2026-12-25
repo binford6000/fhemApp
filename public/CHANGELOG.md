@@ -1,3 +1,7 @@
+# v4.8.13 (25.12.2026)
+## FHEM Module 02_FHEMAPP.pm (v1.2.4)
+- Bugfix: the update package is requested with HTTP/1.1, with HTTP/1.0 the end of the download was often missing
+- Bugfix: a pending download retry was cancelled when the version check loop was restarted (e.g. 60 seconds after a FHEM start)
 # v4.8.12 (25.12.2026)
 ## FHEM Module 02_FHEMAPP.pm (v1.2.3, based on v1.2.2 from the FHEM repository)
 - Bugfix: an incomplete download was installed anyway and the previous version was deleted

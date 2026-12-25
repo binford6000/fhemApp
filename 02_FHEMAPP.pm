@@ -146,7 +146,7 @@ BEGIN {
 # Constants and defaults
 #########################################################################
 	use constant {
-		FA_VERSION 					=> '1.2.3',			#Version of this Modul
+		FA_VERSION 					=> '1.2.4',			#Version of this Modul
 		FA_VERSION_FILENAME 		=> 'CHANGELOG.md',	#Default Version Filename
 		FA_INIT_INTERVAL			=> 60,				#Default Startup Interval
 		FA_DEFAULT_INTERVAL		=> 3600,			#Default Interval
@@ -524,6 +524,7 @@ BEGIN {
 		
 		#Cancel and delete runnint internal timer
 		StopLoop($hash);
+		cancel_update_retry($hash);
 		#Delete config file 
 		DeleteConfig($hash);	
 	}
@@ -683,7 +684,7 @@ sub update {
    #      ... need to wait until finished ... non-blocking :(
 	if(!$continueUpdate) {
 		Log($name,"Update ... first checking versions ...",4);
-		RemoveInternalTimer($hash,\&update_retry);
+		cancel_update_retry($hash);
 		delete $hash->{helper}{updateRetry};
 		check_local_version($hash);
 		Request_Releases($hash,1);
@@ -707,6 +708,7 @@ sub update {
 						url        => $url,
 						timeout    => $timeout,
 						hash       => $hash,                                                                                 
+						httpversion => '1.1',	#HTTP/1.0 responses without Content-Length may be truncated unnoticed
 						method     => "GET",                                                                                 
 						header     => "User-Agent: TeleHeater/2.2.3\r\nAccept: application/json",                            
 						callback   => \&update_response                                                                  
@@ -842,13 +844,16 @@ sub update_failed
 	my $name=$hash->{NAME};
 
 	temp_cleanup($hash);
-	RemoveInternalTimer($hash,\&update_retry);
+	cancel_update_retry($hash);
 
 	my $count=$hash->{helper}{updateRetry} // 0;
 	if($retry && $count < FA_UPDATE_RETRIES) {
 		$hash->{helper}{updateRetry}=$count+1;
 		Log($name,"Update: $msg - retry ".($count+1)."/".FA_UPDATE_RETRIES." in ".FA_UPDATE_RETRY_DELAY." seconds",2);
-		InternalTimer(gettimeofday()+FA_UPDATE_RETRY_DELAY,\&update_retry,$hash);
+		#Own timer argument, because StopLoop() removes all timers of $hash
+		my $timer={hash=>$hash};
+		$hash->{helper}{updateRetryTimer}=$timer;
+		InternalTimer(gettimeofday()+FA_UPDATE_RETRY_DELAY,\&update_retry,$timer);
 		return;
 	}
 
@@ -862,8 +867,20 @@ sub update_failed
 sub update_retry
 #========================================================================
 {
-	my $hash=shift // return;
+	my $timer=shift // return;
+	my $hash=$timer->{hash} // return;
+	delete $hash->{helper}{updateRetryTimer};
 	return update($hash,1);
+}
+
+#========================================================================
+sub cancel_update_retry
+#========================================================================
+{
+	my $hash=shift // return;
+	my $timer=delete $hash->{helper}{updateRetryTimer};
+	RemoveInternalTimer($timer) if($timer);
+	return;
 }
 
 #========================================================================
