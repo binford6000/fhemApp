@@ -1,3 +1,8 @@
+# v4.8.11 (25.12.2026)
+## Core
+- Bugfix: a failed connection triggered several parallel reconnects, so the number of websocket sessions in FHEM could multiply up to 100% CPU load
+- only one event connection per app, an old connection is always closed before a new one is opened
+- if FHEM is not reachable, the reconnect interval increases from 3 up to 30 seconds
 # v4.8.10 (01.12.2026)
 ## Chart
 - date and time labels follow the app language (de, fr, es, otherwise en)

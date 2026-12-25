@@ -87,6 +87,8 @@ export const useFhemStore = defineStore('fhem', () => {
     const stat = {
         csrf: null,
         conn: null,
+        refreshTimer: null,
+        refreshBusy: false,
         xhrOffset: 0,
         xhrBuffer: '',
         evtBuffer: [],
@@ -548,9 +550,37 @@ export const useFhemStore = defineStore('fhem', () => {
         handleEventBuffer()
     }
 
+    //helperFunction to detach and close the current event connection, prevents orphaned sessions in FHEM
+    function closeEventWatcher() {
+        let conn = stat.conn
+
+        stat.conn = null
+        if(!conn) return
+
+        for(const evt of ['onopen', 'onmessage', 'onerror', 'onclose', 'onloadstart', 'onloadend', 'onreadystatechange']) {
+            if(evt in conn) conn[evt] = null
+        }
+
+        if(typeof conn.close === 'function') {
+            conn.close()
+        } else {
+            conn.abort()
+        }
+    }
+
+    //helperFunction to check if the current event connection is connecting or open
+    function isEventWatcherAlive() {
+        if(!stat.conn) return false
+        return typeof stat.conn.close === 'function' ? stat.conn.readyState < 2 : stat.conn.readyState < 4
+    }
+
     //coreFunction open websocket or longpoll session to FHEM
     function openEventWatcher() {
         let url = createURL('?inform=type=status;filter=.*;fmt=JSON&XHR=1')
+
+        closeEventWatcher()
+        stat.xhrOffset = 0
+        stat.xhrBuffer = ''
 
         stat.evtBuffer = []
 
@@ -590,20 +620,35 @@ export const useFhemStore = defineStore('fhem', () => {
     }
 
     //subFunction called from openEventWatcher to reconnect FHEM
+    //only one reconnect may be pending or running, because browsers fire onerror AND onclose for a failed connection
     function refreshEventWatcher(delay) {
-        let res
+        if(stat.refreshTimer || stat.refreshBusy) return
 
         if(delay < 3000) app.message = {}
 
-        setTimeout(async () => {
-            res = await createSession(true)
+        stat.refreshTimer = setTimeout(async () => {
+            let res = false
 
-            if(!res) {                
+            stat.refreshTimer = null
+            stat.refreshBusy = true
+
+            try {
+                res = await createSession(true)
+            } catch(err) {
+                log(2, 'Refresh Session failed.', err)
+            }
+
+            stat.refreshBusy = false
+
+            if(!res || !isEventWatcherAlive()) {
+                closeEventWatcher()
+
                 if(delay < 3000) {
-                    delay += 500                    
+                    delay += 500
                 } else {
+                    delay = Math.min(delay * 2, 30000)
                     app.message = false
-                    log(3, 'Connection to FHEM was interrupted. Try to reconnect in 3 seconds.', null, 'reconnect')
+                    log(3, 'Connection to FHEM was interrupted. Try to reconnect in ' + delay / 1000 + ' seconds.', null, 'reconnect')
                 }
                 refreshEventWatcher(delay)
             }
@@ -1124,7 +1169,7 @@ export const useFhemStore = defineStore('fhem', () => {
 
         app.isReady = false
 
-        stat.conn = null
+        closeEventWatcher()
         if(res) res = await getToken()
         if(res) res = openEventWatcher()
         if(res) res = await timeSync()
