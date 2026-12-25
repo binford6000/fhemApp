@@ -1,5 +1,7 @@
 ##############################################
-# $Id: 02_FHEMAPP.pm 28679 2024-03-18 20:00:34Z Benni $
+# $Id: 02_FHEMAPP.pm 30878 2026-02-22 10:28:34Z Benni $
+
+# seit 22.02.2026 ist jemu75 als Maintainer des Moduls eingetragen.
 package FHEM::FHEMAPP;
 
 use strict;
@@ -15,6 +17,9 @@ use GPUtils qw(:all);
 use File::Temp qw(tempfile tempdir cleanup);
 use File::Path qw(rmtree);
 
+use Encode qw(decode);
+
+
 #$dir = File::Temp->newdir();
 
 #https://www.perl-howto.de/2008/07/temporare-dateien-sicher-erzeugen.html
@@ -28,6 +33,7 @@ BEGIN {
 		defs
 		data
 		AttrVal
+		AttrNum
 		ReadingsVal
 		InternalVal
 		Log3
@@ -140,7 +146,7 @@ BEGIN {
 # Constants and defaults
 #########################################################################
 	use constant {
-		FA_VERSION 					=> '1.1.0',			#Version of this Modul
+		FA_VERSION 					=> '1.2.3',			#Version of this Modul
 		FA_VERSION_FILENAME 		=> 'CHANGELOG.md',	#Default Version Filename
 		FA_INIT_INTERVAL			=> 60,				#Default Startup Interval
 		FA_DEFAULT_INTERVAL		=> 3600,			#Default Interval
@@ -151,6 +157,9 @@ BEGIN {
 		FA_GITHUB_API_RELEASES  => 'releases',
 		FA_TAR_SUB_FOLDER			=> 'www/fhemapp4',
 		FA_VERSION_LOWEST    	=> '4.0.0',
+		FA_DEFAULT_TIMEOUT      => 60,
+		FA_UPDATE_RETRIES       => 2,							#Additional download attempts if package is incomplete
+		FA_UPDATE_RETRY_DELAY   => 15,						#Seconds between download attempts
 		FA_MOD_TYPE 				=> (split('::',__PACKAGE__))[-1],
 		INT_SOURCE_URL				=> 'SOURCE_URL',	#INTERNAL NAME
 		INT_CONFIG_FILE			=> 'CONFIG_FILE',	#INTERNAL NAME
@@ -171,6 +180,8 @@ BEGIN {
 		updatePath:beta
 		exposeConfigFile:1
 		linkPath
+		dataEncoding:cp1252,utf8
+		requestTimeout
 	);
 
 	# autoUpdate:1 
@@ -278,6 +289,11 @@ BEGIN {
 				set_fhemapp_link($hash,$val);
 			} else {
 				set_fhemapp_link($hash,'%%DELETE%%');
+			}
+		} elsif($att eq 'requestTimeout') {
+			if($cmd eq 'set') {
+				$val+=0;
+				$val=5 if($val lt 5);
 			}
 		}
 		return undef;
@@ -414,14 +430,18 @@ BEGIN {
 			}
 			return "not available!"
 		}	
+		elsif($opt eq 'localtime') {
+			return localtime();
+		}
 		else
 		{
 			#my $loc_gets='version:noArg';
 			my $loc_gets='version:noArg';
+			my $fix_gets='rawconfig:noArg localtime:noArg';
 			if($localInst) {
-				return "Unknown argument $opt, choose one of rawconfig:noArg $loc_gets";
+				return "Unknown argument $opt, choose one of $fix_gets $loc_gets";
 			} else {
-				return "Unknown argument $opt, choose one of rawconfig:noArg";		
+				return "Unknown argument $opt, choose one of $fix_gets";		
 			}
 		}
 	}
@@ -454,7 +474,12 @@ BEGIN {
 			}
 		}
 		elsif($opt eq 'getConfig') {
-			return get_config($hash);
+			my $enc=AttrVal($name,'dataEncoding',undef);
+			if($enc)  {
+				return decode($enc,get_config($hash));
+			} else {
+				return get_config($hash);
+			}
 		}	
 		#elsif($opt eq 'forceVersion') {
 			#return forceVersion($hash,@args);
@@ -475,6 +500,10 @@ BEGIN {
 		}
 		elsif($opt eq "rereadCfg") {
 			ReadConfig($hash,1);
+		}
+		elsif($opt eq "purge") {
+			my $force=shift @args;
+			return delete_fhemapp_folder($hash,$force);	
 		}
 		else {
 			if($localInst) {
@@ -654,6 +683,8 @@ sub update {
    #      ... need to wait until finished ... non-blocking :(
 	if(!$continueUpdate) {
 		Log($name,"Update ... first checking versions ...",4);
+		RemoveInternalTimer($hash,\&update_retry);
+		delete $hash->{helper}{updateRetry};
 		check_local_version($hash);
 		Request_Releases($hash,1);
 		return;
@@ -661,22 +692,20 @@ sub update {
 		Log($name,"Update ... got releases ... continuing...",4);
 	}
 
+	my $updatePath=AttrVal($name,'updatePath','stable');
 	#Find required tarball-URL
 	my $url=undef;
-	my $updatePath=AttrVal($name,'updatePath','stable');
-	if( $updatePath eq 'beta') {
-		$url=ReadingsVal($name,'.pre_tarball_url',undef);
-	} else {
-		$url=ReadingsVal($name,'.stable_tarball_url',undef);
-	}
+	$url=ReadingsVal($name,'.latest_tarball_url',undef);
 	
+	my $timeout=AttrNum($name,'requestTimeout',FA_DEFAULT_TIMEOUT);
+
 	#Build non-blocking request to download tarball from github
 	#Donwload is handled in callback sub 'update_response'
 	if($url) {
 		Log($name,"Requesting: $url",4);
 		my $param = {
 						url        => $url,
-						timeout    => 5,
+						timeout    => $timeout,
 						hash       => $hash,                                                                                 
 						method     => "GET",                                                                                 
 						header     => "User-Agent: TeleHeater/2.2.3\r\nAccept: application/json",                            
@@ -693,117 +722,193 @@ sub update {
 #========================================================================
 sub update_response{
 #========================================================================
-    my ($param, $err, $data) = @_;
-    my $hash = $param->{hash};
-    my $name = $hash->{NAME};
+	my ($param, $err, $data) = @_;
+	my $hash = $param->{hash};
+	my $name = $hash->{NAME};
 
-	 my $localPath=get_local_path($hash);
+	Log($name,"request-header: ".($param->{httpheader} // ''),5);
 
-	 my $fname="fhemapp_update.tar.gz";
-	 Log($name,"request-header: ".$param->{httpheader},5);
+	$err  //= '';
+	$data //= '';
+	$err = "HTTP status $param->{code}" if($err eq '' && $param->{code} && $param->{code} != 200);
+	$err = "no data received" if($err eq '' && $data eq '');
+	return update_failed($hash,"error while requesting $param->{url} - $err",1) if($err ne '');
 
-	#Extracting the package filename from httpheader
-	if($param->{httpheader} =~/filename=(.+.tar.gz)/gm) {
-		$fname=$1;
+	Log($name,"update data received ".$param->{url}." (".length($data)." bytes)",4);
+
+	#Save package, check it and extract it to a staging folder. The current
+	#installation is not touched until the new one is known to be complete.
+	my $dir = tempdir(CLEANUP=>1);
+	my $filename="$dir/fhemapp_update.tar.gz";
+	my $fh;
+	if(!open($fh,'>:raw',$filename) || !(print {$fh} $data) || !close($fh)) {
+		return update_failed($hash,"unable to write '$filename': $!",0);
 	}
-	Log($name,"filename for update package is $fname");
-	 #{my $v1="ertuy";;if($v1 =~ /er(tu)y/gm) {$1}}
-	 
-	 my @hdr=split('\n',$param->{httpheader});
-	 Log($name,"http-header:".Dumper(@hdr),5);
 
-   if($err ne "")                                                                                                      
-   {
-		#An Error occured during request
-      Log($name,"error while requesting ".$param->{url}." - $err",4);                                               
-      readingsSingleUpdate($hash, ".fullResponse", "ERROR: $err", 0);  		
-   }
-   elsif($data ne "")                                                                                                  
-   {
-		#Incoming data ... saving file
-      Log($name,"update data recieved ".$param->{url},4);                                               
-		my $dir = tempdir(CLEANUP=>1);
-		$dir=~ s!/*$!/!;
-		my $filename="${dir}$fname";
-		my @content;
-		push @content,$data;
-				
-		#FileWrite($filename,@content); #-> Added one, unwanted character (probably a \n)
-		#So doing "native" file-write here:
-      Log($name,"writing $filename ",4);                                               
-		open(FH, '>', $filename);
-		print FH $data;
-		close(FH);
+	my ($rc,@list)=run_tar('-tzf',$filename);
+	return update_failed($hash,"package is incomplete or damaged (".length($data)." bytes, tar exit code $rc)",1) if($rc != 0);
 
-		#my $topfolder=`tar -tzf $filename' | head -1 | cut -f1 -d"/"`;
-		#chomp $topfolder;
-		my $tarlist=`tar -tzf $filename`;
-		my $topfolder=(split /\n/, $tarlist )[0];
-		chop $topfolder if($topfolder =~ /.*\/$/);
-		Log($name,"top folder in '$filename' is $topfolder");
+	my ($topfolder)=split(/\//,($list[0] // ''));
+	return update_failed($hash,"unable to get top folder from package",0) if(!defined($topfolder) || $topfolder eq '');
 
-		if(!$topfolder) {
-			Log($name, "Unable to get top folder from '$filename'",4);
-			temp_cleanup($hash);
-			return;
+	my $fullTarFolder="$topfolder/".FA_TAR_SUB_FOLDER;
+	my $depth=scalar(split("/",$fullTarFolder));
+
+	if(!InternalVal($name,INT_LOCAL_INST,0)) {
+		return update_failed($hash,"no local fhemapp-instance",0);
+	}
+	my $lpath=InternalVal($name,INT_PATH,undef);
+	return update_failed($hash,"no path specification found, check DEF of $name",0) if(!$lpath);
+	$lpath=~ s!/+$!!;
+	my $npath="$lpath.new";
+	my $bpath="$lpath.bak";
+
+	rmtree($npath,0,1) if(-d $npath);
+	return update_failed($hash,"unable to create folder '$npath': $!",0) if(!mkdir($npath));
+
+	($rc)=run_tar('-xzf',$filename,'-C',$npath,"--strip-components=$depth",$fullTarFolder);
+	if($rc != 0) {
+		rmtree($npath,0,1);
+		return update_failed($hash,"extracting the package failed (tar exit code $rc)",0);
+	}
+
+	for my $file (FA_VERSION_FILENAME,'index.html') {
+		if(! -s "$npath/$file") {
+			rmtree($npath,0,1);
+			return update_failed($hash,"'$file' is missing in package",0);
 		}
+	}
 
-		my $fullTarFolder="$topfolder/".FA_TAR_SUB_FOLDER;
-		my $depth=scalar(split("/",$fullTarFolder));
+	#Replace the current installation, roll back on error
+	my $hasOld=(-d $lpath) ? 1 : 0;
+	if($hasOld) {
+		rmtree($bpath,0,1) if(-d $bpath);
+		if(!rename($lpath,$bpath)) {
+			my $msg="error renaming folder '$lpath' to '$bpath': $!";
+			rmtree($npath,0,1);
+			return update_failed($hash,$msg,0);
+		}
+	}
+	if(!rename($npath,$lpath)) {
+		my $msg="error renaming folder '$npath' to '$lpath': $!";
+		if($hasOld && !rename($bpath,$lpath)) {
+			$msg.=", rollback failed: $! - previous version is in '$bpath'";
+		}
+		rmtree($npath,0,1);
+		return update_failed($hash,$msg,0);
+	}
+	rmtree($bpath,0,1) if($hasOld);
+
+	temp_cleanup($hash);
+	delete $hash->{helper}{updateRetry};
+
+	#Updating local version (Readings)
+	check_local_version($hash);
+	check_update_available($hash);
+	readingsSingleUpdate($hash,'last_update',localtime(),1);
+	readingsSingleUpdate($hash,'update_result','success',1);
+	Log($name,"Update to ".ReadingsVal($name,'local_version','unknown')." successfully installed",3);
+	return;
+}
+
+#========================================================================
+sub run_tar
+#========================================================================
+{
+	#Runs tar without a shell, returns exit code and output lines
+	my @args=@_;
+	my @out;
+
+	#FHEM ignores SIGCHLD, which would make the exit code unavailable
+	local $SIG{CHLD}='DEFAULT';
+
+	my $pid=open(my $ph,'-|','tar',@args);
+	return (-1) if(!$pid);
+	while(my $line=<$ph>) {
+		chomp $line;
+		push @out,$line;
+	}
+	close($ph);
+	return ($? == -1 ? -1 : ($? & 127) ? 128+($? & 127) : $? >> 8, @out);
+}
+
+#========================================================================
+sub update_failed
+#========================================================================
+{
+	#Reports a failed update, the installed version stays in place.
+	#If $retry is set, the download is repeated (max. FA_UPDATE_RETRIES)
+	my ($hash,$msg,$retry)=@_;
+	my $name=$hash->{NAME};
+
+	temp_cleanup($hash);
+	RemoveInternalTimer($hash,\&update_retry);
+
+	my $count=$hash->{helper}{updateRetry} // 0;
+	if($retry && $count < FA_UPDATE_RETRIES) {
+		$hash->{helper}{updateRetry}=$count+1;
+		Log($name,"Update: $msg - retry ".($count+1)."/".FA_UPDATE_RETRIES." in ".FA_UPDATE_RETRY_DELAY." seconds",2);
+		InternalTimer(gettimeofday()+FA_UPDATE_RETRY_DELAY,\&update_retry,$hash);
+		return;
+	}
+
+	delete $hash->{helper}{updateRetry};
+	Log($name,"Update failed, installed version is unchanged: $msg",1);
+	readingsSingleUpdate($hash,'update_result',"error: $msg",1);
+	return;
+}
+
+#========================================================================
+sub update_retry
+#========================================================================
+{
+	my $hash=shift // return;
+	return update($hash,1);
+}
+
+#========================================================================
+sub delete_fhemapp_folder
+#========================================================================
+{
+   my $hash = shift // return;
+	my $force = shift;
+   
+	my $name = $hash->{NAME};
+	my $ret="Delete FHEMApp folder";
+	
+	if($hash->{&INT_LOCAL_INST}) {
+	
+		$force //=0;
 
 		my $lpath=get_local_path($hash);
+		Log($name,"Trying to delete FHEMApp folder '$lpath'...",4);
 
-		my $bpath=undef;
-		if($lpath) {
-			Log($name,"Local path already exists: '$lpath'",4);
-			$bpath="$lpath.bak";
 
-			#TODO: Do not remove --> should introduce a force variant
-			if($bpath && -d $bpath) {
-			   Log($name,"Trying to remove previously left backup folder '$bpath'",3);
-				my $res=rmtree($bpath,0,1);
+		if($lpath && -d $lpath ) {
+			if  ($force eq '1') {
+				Log($name,"Removing local fhemapp folder '$lpath' from file system",3);
+				my $res=rmtree($lpath,0,1);
+				Log($name,"'$lpath' successfully deleted ($res)!",4);
+				$ret="Successfully deleted folder '$lpath'";
+				check_local_version($hash);
+			} else {
+				$ret="force argument missing or not set to 1! '$lpath' is not deleted!";
 			}
-
-			Log($name,"-> renaming to '$bpath'",4);
-			if(!rename($lpath,$bpath)) {
-				Log($name,"Error renaming folder '$lpath' to '$bpath'",2);
-				temp_cleanup($hash);
-				return;
-			}
-		}
-
-		if(!$lpath || ! -d $lpath) {
-			if(create_fhemapp_folder($hash)) {
-				$lpath=get_local_path($hash);
-				my $cmd="tar xf $filename -C $lpath $topfolder/". FA_TAR_SUB_FOLDER . " --strip-components $depth";
-				Log($name,"extract cmd '$cmd' ",4);                                               
-
-				my $res=system($cmd);
-				Log($name,"extract result: $res",4);
-
-			} 
 		} else {
-			Log($name, "Local path still exists (shouldn't): '$lpath'",2);
-			temp_cleanup($hash);
-			return;
+			$ret="'$lpath' not found or it is not a valid folder!";
+			Log($name,$ret,3);
 		}
+	} else {
+		$ret = "$name has no local insatallation of FHEMapp!"
+	}
 
-		#Trying to cleanup temp-folder ...
-		temp_cleanup($hash);
-		#Updating local version (Readings)
+	return $ret;
 
-		if($bpath && -d $bpath) {
-			Log($name,"Removing backup folder '$bpath' after sucessfull installlation",4);
-			my $res=rmtree($bpath,0,1);
-		}
-		check_local_version($hash);
-		check_update_available($hash);
+}
 
-   }
-	return;
-}	
 
- #========================================================================
+
+#========================================================================
 sub temp_cleanup{
 #========================================================================
 	my $hash=shift // return;
@@ -832,10 +937,13 @@ sub Request_Releases
 	$url=~ s!/*$!/!;
 	$url.=FA_GITHUB_API_RELEASES;
 	
+	my $timeout=AttrNum($name,'requestTimeout',FA_DEFAULT_TIMEOUT);
+
+
 	Log($name,"Requesting: $url",4);
     my $param = {
                     url        => $url,
-                    timeout    => 5,
+                    timeout    => $timeout,
                     hash       => $hash,                                                                                 
                     method     => "GET",                                                                                 
                     header     => "User-Agent: TeleHeater/2.2.3\r\nAccept: application/json",                            
@@ -865,12 +973,17 @@ sub Request_Releases_Response($)
         Log($name,"url ".$param->{url}." returned: $data",5);                                                         
 		#Log3 $name, 3, Dumper $data;
 		
-		my $rels =  decode_json($data);
+		my $rels;
+        if ( !eval { $rels = decode_json($data); 1 } ) { 
+            return Log3(undef, 1, "JSON decoding error, >$data< seems not to be valid JSON data: $@");
+        }
 
 		my $latestPre=undef;
 		my $latestFull=undef;
 
-		foreach my $rel (@{$rels}){
+        return if ref $rels ne 'ARRAY';
+
+		for my $rel (@{$rels}){
 			Log($name,"Release: " . $rel->{tag_name},5);
 			my $isVer=version_compare($rel->{tag_name},FA_VERSION_LOWEST);
 			Log($name,"Lowest: " . FA_VERSION_LOWEST . " is: $isVer",5);
@@ -895,23 +1008,32 @@ sub Request_Releases_Response($)
 
 			if($latestPre) {
 				Log($name,"Latest-Pre: " . $latestPre->{tag_name},4);
-				readingsBulkUpdateIfChanged($hash,'pre_tag_name',$latestPre->{tag_name},1);
-				readingsBulkUpdateIfChanged($hash,'pre_html_url',$latestPre->{html_url},1);
-				readingsBulkUpdateIfChanged($hash,'.pre_tarball_url',$latestPre->{tarball_url},0);
-				readingsBulkUpdateIfChanged($hash,'pre_info',$latestPre->{body},1);
-				readingsBulkUpdateIfChanged($hash,'pre_published_at',$latestPre->{published_at},1);
-			} else {
-				readingsBulkUpdateIfChanged($hash,'pre_tag_name','unknown',1);
+				if($updatePath eq 'beta') {
+					readingsBulkUpdateIfChanged($hash,'latest_tag_name',$latestPre->{tag_name},1);
+					readingsBulkUpdateIfChanged($hash,'latest_html_url',$latestPre->{html_url},1);
+					readingsBulkUpdateIfChanged($hash,'.latest_tarball_url',$latestPre->{tarball_url},0);
+					readingsBulkUpdateIfChanged($hash,'latest_info',$latestPre->{body},1);
+					readingsBulkUpdateIfChanged($hash,'latest_published_at',$latestPre->{published_at},1);
+				}
+ 			} else {
+				if($updatePath eq 'beta') { 
+					readingsBulkUpdateIfChanged($hash,'latest_tag_name','unknown',1);
+				}
+
 			}
 			if($latestFull) {
 				Log($name,"Latest-Stable: " . $latestFull->{tag_name},4);
-				readingsBulkUpdateIfChanged($hash,'stable_tag_name',$latestFull->{tag_name},1);
-				readingsBulkUpdateIfChanged($hash,'stable_html_url',$latestFull->{html_url},1);
-				readingsBulkUpdateIfChanged($hash,'.stable_tarball_url',$latestFull->{tarball_url},0);
-				readingsBulkUpdateIfChanged($hash,'stable_info',$latestFull->{body},1);
-				readingsBulkUpdateIfChanged($hash,'stable_published_at',$latestFull->{published_at},1);
+				if($updatePath eq 'stable') {
+					readingsBulkUpdateIfChanged($hash,'latest_tag_name',$latestFull->{tag_name},1);
+					readingsBulkUpdateIfChanged($hash,'latest_html_url',$latestFull->{html_url},1);
+					readingsBulkUpdateIfChanged($hash,'.latest_tarball_url',$latestFull->{tarball_url},0);
+					readingsBulkUpdateIfChanged($hash,'latest_info',$latestFull->{body},1);
+					readingsBulkUpdateIfChanged($hash,'latest_published_at',$latestFull->{published_at},1);
+				}
 			} else {
-				readingsBulkUpdateIfChanged($hash,'stable_tag_name','unknown',1);
+				if($updatePath eq 'stable') {
+					readingsBulkUpdateIfChanged($hash,'latest_tag_name','unknown',1);					
+				}
 			}
 
 			#In case of error ....
@@ -926,21 +1048,42 @@ sub Request_Releases_Response($)
 
 		#Delete un-fillable version information readings 
 		if(!$latestPre) {
-			readingsDelete($hash,'pre_html_url');
-			readingsDelete($hash,'.pre_tarball_url');
-			readingsDelete($hash,'pre_info');
-			readingsDelete($hash,'pre_published_at');
+			if($updatePath eq 'beta') {
+				readingsDelete($hash,'latest_html_url');
+				readingsDelete($hash,'.latest_tarball_url');
+				readingsDelete($hash,'latest_info');
+				readingsDelete($hash,'latest_published_at');
+			}
 		}
 		if(!$latestFull) {
-			readingsDelete($hash,'stable_html_url');
-			readingsDelete($hash,'.stable_tarball_url');
-			readingsDelete($hash,'stable_info');
-			readingsDelete($hash,'stable_published_at');
+			if($updatePath eq 'stable') {
+				readingsDelete($hash,'latest_html_url');
+				readingsDelete($hash,'.latest_tarball_url');
+				readingsDelete($hash,'latest_info');
+				readingsDelete($hash,'latest_published_at');
+			}
 		}
 		if(!$err) {
 			readingsDelete($hash,'request_error');
 		}
     }
+
+	#Cleanup of outdated readings used in previous versions of the module
+	if(ReadingsVal($name,'pre_tag_name',undef)) {
+		readingsDelete($hash,'pre_tag_name');
+		readingsDelete($hash,'pre_html_url');
+		readingsDelete($hash,'.pre_tarball_url');
+		readingsDelete($hash,'pre_info');
+		readingsDelete($hash,'pre_published_at');
+	}
+	if(ReadingsVal($name,'stable_tag_name',undef)) {
+		readingsDelete($hash,'stable_tag_name');
+		readingsDelete($hash,'stable_html_url');
+		readingsDelete($hash,'.stable_tarball_url');
+		readingsDelete($hash,'stable_info');
+		readingsDelete($hash,'stable_published_at');
+		
+	}
 
 	if($param->{continueUpdate}) {
 		#if called during update process ... continue with update
@@ -959,9 +1102,7 @@ sub check_update_available
 	my $hash=shift // return;
 	my $name=$hash->{NAME};
 
-	my $path=AttrVal($name,'updatePath','stable');
-	my $ver=ReadingsVal($name,'stable_tag_name','unknown');
-	$ver=ReadingsVal($name,'pre_tag_name','unknown') if($path eq "beta");
+	my $ver=ReadingsVal($name,'latest_tag_name','unknown');
 
 	return if($ver eq 'unknown');
 
@@ -970,7 +1111,7 @@ sub check_update_available
 	if ($local_ver eq 'unknown' || version_compare($ver,$local_ver) ) {
 		readingsSingleUpdate($hash,'update_available',1,1);
 	} else {
-		if(ReadingsVal($name,'update_available',undef) ne '0') {
+		if(ReadingsVal($name,'update_available','x') ne '0') {
 			readingsSingleUpdate($hash,'update_available','0',1);
 		}
 	}
@@ -1453,7 +1594,7 @@ sub StopLoop
 		
 
 		Log3 $verbRef,$verb,'['.$name.']: '.$msg;
-		return undef
+		return;
 	}
 
 	#========================================================================
@@ -1509,6 +1650,9 @@ sub StopLoop
 
 
 
+1;
+
+__END__
 
 #########################################################################
 # HELP - Documentation for FHEM help command in EN and DE
@@ -1591,6 +1735,18 @@ sub StopLoop
 	Returns the current configuration JSON in the active window withoud surrounding
 	dialog.
 	</li>
+    <li>purge [force]<br>
+	Deletes the locally managed fhemapp inatallation. To really delete it the parameter
+	force must be specified as '1'.
+	Could be easily reinstalled with set update command.
+	<br><br>
+    Example:
+    <ul>
+      <code>set fa purge 1</code><br>
+    </ul>
+	 <br><br>
+	</li>
+
   </ul>
   <br>
 
@@ -1648,6 +1804,11 @@ sub StopLoop
 		missing and could therefore be set here the same way as in DEF for "full" instances.<br>
 		This is only relevant for instances without local FHEMApp-Installation.
 	 </li>
+    <li><a id="FHEMAPP-attr-requestTimeout">requestTimeout</a><br>
+		Timeout in seconds used for http requests collecting vesion and 
+		update informations.<br>
+		Default value (attribute is not set) is 60s<br>
+		Minimum allowed value is 5s.</li>
 
   </ul>
   <br>
@@ -1725,6 +1886,17 @@ sub StopLoop
 	Ruft die aktuell im Speicher vorhandene Config als JSON ab. Die Ausgabe
 	efolgt dabei direkt im Fenster, ohne umschließenden Diealog, wie bei get.
 	</li>
+    <li>purge [force]<br>
+	L&ouml;scht eine lokal verwaltete FHEMApp-Installation. Um die Installation 
+	wirklich zu l&ouml;schen, mu&szlig; der Parameter force mit '1' angebeben werden.<br>
+	FHEMApp kann ganz einfach per set update Kommando wieder neu installiert werden.
+	<br><br>
+    Beispiel:
+    <ul>
+      <code>set fa purge 1</code><br>
+    </ul>
+	 <br><br>
+	</li>
   </ul>
   <br>
 
@@ -1775,6 +1947,11 @@ sub StopLoop
 		fehlt die notwendige Information f&uuml;r den aufruf. Die kann hier analog zum DEF
 		nachgeholt werden.<br>
 		Bei Instanzen mit lokaler FHEMApp-Verwaltung hat dieses Attribut keine Relevanz</li>
+    <li><a id="FHEMAPP-attr-requestTimeout">requestTimeout</a><br>
+		Timeout in Sekunden der für die http-Requests für den Abruf von Versions- und 
+		Update-Informationen festgelegt wird.<br>
+		Der Default, wenn das Attribut nicht gestzt ist, liegt bei 60s.<br>
+		Der kleinste akzeptierte Wert sind 5s.</li>
 
   </ul>
   <br>

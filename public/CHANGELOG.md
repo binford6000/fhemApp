@@ -1,3 +1,9 @@
+# v4.8.12 (25.12.2026)
+## FHEM Module 02_FHEMAPP.pm (v1.2.3, based on v1.2.2 from the FHEM repository)
+- Bugfix: an incomplete download was installed anyway and the previous version was deleted
+- the package is checked and extracted to a staging folder first, the installed version is only replaced if the new one is complete
+- incomplete downloads are repeated up to 2 times, new reading update_result shows success or the error
+- the module is not part of the app update, it has to be copied to ./FHEM manually
 # v4.8.11 (25.12.2026)
 ## Core
 - Bugfix: a failed connection triggered several parallel reconnects, so the number of websocket sessions in FHEM could multiply up to 100% CPU load
