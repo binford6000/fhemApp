@@ -1,3 +1,6 @@
+# v4.8.15 (28.12.2026)
+## Progress
+- new element type progress: running time with progress bar (e.g. elapsed and remaining time of a track), counts every second between two updates from FHEM
 # v4.8.14 (28.12.2026)
 ## Menu
 - new property icons: shows an own icon for single menu items (e.g. bridge-favSpotifyList::%s:mdi-spotify:#1DB954), the current item keeps its icon instead of the check mark and is highlighted in the given color

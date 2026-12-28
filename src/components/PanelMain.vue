@@ -10,6 +10,7 @@
     import PanelMainChart from './PanelMainChart.vue'
     import PanelMainColorpicker from './PanelMainColorpicker.vue'
     import PanelMainPicker from './PanelMainPicker.vue'
+    import PanelMainProgress from './PanelMainProgress.vue'
 
     defineProps({
         main: Object,
@@ -43,6 +44,7 @@
         if(type === 'chart') return PanelMainChart
         if(type === 'colorpicker') return PanelMainColorpicker
         if(type === 'datetimepicker') return PanelMainPicker
+        if(type === 'progress') return PanelMainProgress
     }
 </script>
 

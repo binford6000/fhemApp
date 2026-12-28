@@ -32,7 +32,8 @@
         { title: 'menu', value: 'menu' },
         { title: 'chart', value: 'chart' },
         { title: 'colorpicker', value: 'colorpicker' },
-        { title: 'datetimepicker', value: 'datetimepicker' }
+        { title: 'datetimepicker', value: 'datetimepicker' },
+        { title: 'progress', value: 'progress' }
     ]
 
     const listItemDefs = {
@@ -106,6 +107,15 @@
         ],
         datetimepicker: [
             { type: 'defs', required: false, prop: 'picker', def: 'reading:value:cmd:current:type:format:step:icon:color:variant', help: 'level-element-datetimepicker-picker', assist: 'props' },
+            { type: 'defs', required: false, prop: 'divider', def: 'reading:value:divider', help: 'level-element-divider', assist: 'props' },
+            { type: 'defs', required: false, prop: 'size', def: 'reading:value:size', help: 'level-element-size', assist: 'props' }
+        ],
+        progress: [
+            { type: 'defs', required: false, prop: 'position', def: 'reading:value:position', help: 'level-element-progress-position', assist: 'props' },
+            { type: 'defs', required: false, prop: 'updated', def: 'reading:value:updated', help: 'level-element-progress-updated', assist: 'props' },
+            { type: 'defs', required: false, prop: 'duration', def: 'reading:value:duration', help: 'level-element-progress-duration', assist: 'props' },
+            { type: 'defs', required: false, prop: 'running', def: 'reading:value:running', help: 'level-element-progress-running', assist: 'props' },
+            { type: 'defs', required: false, prop: 'progress', def: 'reading:value:color:bar:remaining:format', help: 'level-element-progress-progress', assist: 'props' },
             { type: 'defs', required: false, prop: 'divider', def: 'reading:value:divider', help: 'level-element-divider', assist: 'props' },
             { type: 'defs', required: false, prop: 'size', def: 'reading:value:size', help: 'level-element-size', assist: 'props' }
         ]

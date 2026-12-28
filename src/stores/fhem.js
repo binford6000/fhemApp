@@ -128,6 +128,12 @@ export const useFhemStore = defineStore('fhem', () => {
         }
     }
 
+    //coreFunction get current time (ms) based on the clock of the FHEM Server
+    //FHEM returns whole seconds only, so small differences are ignored
+    function getServerTime() {
+        return Date.now() + (Math.abs(stat.timeOffset) > 3000 ? stat.timeOffset : 0)
+    }
+
     //coreFunction for Clock
     function initClock() {
         setInterval(() => {
@@ -1220,5 +1226,5 @@ export const useFhemStore = defineStore('fhem', () => {
     //FHEMApp entryPoint
     router.isReady().then(init())
 
-    return { app, getEl, handleDefs, getIcon, replacer, createSession, request, thread, stringToJson, log, help, changeDarkMode, appUpdate, loadTemplates, createURL }
+    return { app, getEl, handleDefs, getIcon, replacer, createSession, request, thread, stringToJson, log, help, changeDarkMode, appUpdate, loadTemplates, createURL, getServerTime }
 })

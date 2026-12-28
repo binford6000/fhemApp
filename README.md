@@ -398,6 +398,7 @@ Es stehen folgende Typen zur Verfügung
 |chart|Es kann ein Chart angezeigt werden|
 |colorpicker|Es kann ein Slider zur Steuerung von RGB Lights konfiguriert werden|
 |datetimepicker|Es kann ein Datum, eine Uhrzeit oder beides ausgewählt und an FHEM gesendet werden|
+|progress|Es kann eine sekündlich laufende Zeit mit Fortschrittsbalken angezeigt werden (z.B. Titelzeit eines Players)|
 ### Level Element divider
 Zeigt eine vertikale Linie auf der rechten Seite der Spalte an.
 
@@ -702,6 +703,62 @@ Beispiele
 |Uhrzeit eines bestehenden *at* ändern (5-Minuten-Raster)|`wk-i-TIMESPEC::set wk modifyTimeSpec %v:%s:time::5:mdi-alarm`|
 |Einmalige Aktion zu Datum und Uhrzeit anlegen|`::defmod at_einmal at %v set lampe on::datetime`|
 |Datum im deutschen Format|`dev-datum::set dev datum %v:%s:date:DD.MM.YYYY`|
+### Level Element Progress position
+Zeigt eine laufende Zeit mit Fortschrittsbalken an, z.B. die gespielte Zeit und die Restzeit eines Titels. Zwischen zwei Updates von FHEM zählt **FHEMApp** selbst sekündlich weiter. Bei Pause bleibt die Zeit stehen.
+
+`position` definiert die Position zum Zeitpunkt des letzten Updates.
+|Parameter|Default|Beschreibung|
+|---|---|---|
+|reading||siehe Parameter [reading](#konfiguration-der-elemente)|
+|value||siehe Parameter [value](#konfiguration-der-elemente)|
+|position||Position als `H:MM:SS`, `MM:SS` oder in Sekunden [string]|
+
+Beispiel für einen SONOS Player (sonos2mqtt)
+
+|Element|Definition|
+|---|---|
+|position|`player-position_position::%s`|
+|updated|`player-position_lastUpdate::%s`|
+|duration|`player-currentTrack_duration::%s`|
+|running|`player-transportState:PLAYING:true`|
+|progress|`::success`|
+
+Radio und HDMI liefern keine Dauer, die Readings behalten dort alte Werte. Das Main-Level sollte deshalb über [show](#main-element-show) nur bei passender Quelle angezeigt werden, z.B. `player-currentTrack_trackUri:x-sonos-spotify:true` und danach `::false`.
+### Level Element Progress updated
+Definiert den Zeitpunkt, zu dem `position` ermittelt wurde. Ohne Angabe gilt der Zeitpunkt, zu dem der Wert in **FHEMApp** eintrifft; beim Laden der App ist die Anzeige dann bis zum nächsten Update zu niedrig.
+|Parameter|Default|Beschreibung|
+|---|---|---|
+|reading||siehe Parameter [reading](#konfiguration-der-elemente)|
+|value||siehe Parameter [value](#konfiguration-der-elemente)|
+|updated||Unix-Zeitstempel in Sekunden oder Millisekunden bzw. `YYYY-MM-DD HH:MM:SS` [string]|
+
+### Level Element Progress duration
+Definiert die Gesamtdauer. Ohne Angabe werden Restzeit und Fortschrittsbalken nicht angezeigt.
+|Parameter|Default|Beschreibung|
+|---|---|---|
+|reading||siehe Parameter [reading](#konfiguration-der-elemente)|
+|value||siehe Parameter [value](#konfiguration-der-elemente)|
+|duration||Dauer als `H:MM:SS`, `MM:SS` oder in Sekunden [string]|
+
+### Level Element Progress running
+Legt fest, ob die Zeit läuft.
+|Parameter|Default|Beschreibung|
+|---|---|---|
+|reading||siehe Parameter [reading](#konfiguration-der-elemente)|
+|value||siehe Parameter [value](#konfiguration-der-elemente)|
+|running|false|**true**, wenn die Zeit läuft [boolean]|
+
+### Level Element Progress progress
+Passt die Darstellung an.
+|Parameter|Default|Beschreibung|
+|---|---|---|
+|reading||siehe Parameter [reading](#konfiguration-der-elemente)|
+|value||siehe Parameter [value](#konfiguration-der-elemente)|
+|color|success|Farbe des Fortschrittsbalkens (siehe auch [Farben](#farben)) [string]|
+|bar|true|zeigt den Fortschrittsbalken an [boolean]|
+|remaining|true|zeigt rechts die Restzeit an (z.B. `-03:45`), bei **false** die Gesamtdauer [boolean]|
+|format|text-caption|Format der Zeiten, siehe [Element Info text](#level-element-info-text) [string]|
+
 ### Level Element Input textfield
 Zeigt ein Eingabegfeld an. Die eingegebenen Werte können an FHEM gesendet werden.
 
