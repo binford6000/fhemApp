@@ -733,7 +733,7 @@ Definiert den Zeitpunkt, zu dem `position` ermittelt wurde. Ohne Angabe gilt der
 |updated||Unix-Zeitstempel in Sekunden oder Millisekunden bzw. `YYYY-MM-DD HH:MM:SS` [string]|
 
 ### Level Element Progress duration
-Definiert die Gesamtdauer. Ohne Angabe werden Restzeit und Fortschrittsbalken nicht angezeigt.
+Definiert die Gesamtdauer. Ohne Angabe werden Restzeit und Fortschrittsbalken nicht angezeigt. Liefern `position` und `duration` gerade keine gültigen Zeiten (z.B. `-`), werden links und rechts `--:--` und ein leerer Fortschrittsbalken angezeigt.
 |Parameter|Default|Beschreibung|
 |---|---|---|
 |reading||siehe Parameter [reading](#konfiguration-der-elemente)|

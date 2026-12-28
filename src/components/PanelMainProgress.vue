@@ -38,11 +38,17 @@
         return fhem.handleDefs(props.el.running, ['running'], [false]).running === true
     })
 
+    // no values at the moment, e.g. TV instead of a track: show placeholders and an empty bar
+    const isEmpty = computed(() => {
+        return !!props.el.duration && !duration.value && elapsed.value === null
+    })
+
     const left = computed(() => {
         return elapsed.value === null ? '--:--' : formatDuration(elapsed.value)
     })
 
     const right = computed(() => {
+        if(isEmpty.value) return '--:--'
         if(!duration.value) return ''
         if(!options.value.remaining || elapsed.value === null) return formatDuration(duration.value)
 
@@ -78,7 +84,7 @@
 <template>
     <div class="fa-progress d-flex align-center mx-3" :class="options.format">
         <span>{{ left }}</span>
-        <v-progress-linear v-if="options.bar && duration"
+        <v-progress-linear v-if="options.bar && (duration || isEmpty)"
             class="mx-3"
             height="4"
             rounded
@@ -93,5 +99,6 @@
 <style scoped>
     .fa-progress {
         font-variant-numeric: tabular-nums;
+        white-space: nowrap;
     }
 </style>

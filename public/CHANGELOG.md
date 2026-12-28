@@ -1,3 +1,6 @@
+# v4.8.16 (28.12.2026)
+## Progress
+- without valid times (e.g. TV instead of a track) both times are shown as --:-- together with an empty progress bar
 # v4.8.15 (28.12.2026)
 ## Progress
 - new element type progress: running time with progress bar (e.g. elapsed and remaining time of a track), counts every second between two updates from FHEM
