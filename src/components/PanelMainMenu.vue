@@ -3,6 +3,7 @@
     import { useFhemStore } from '@/stores/fhem'
     import { useLongPress } from '@/composables/useLongPress'
     import { findCurrentIndex } from '@/composables/menuCurrent'
+    import { findItemIcon } from '@/composables/menuIcons'
 
     const props = defineProps({
         el: Object,
@@ -52,6 +53,33 @@
 
     function isCurrent(idx) {
         return idx === currentIdx.value
+    }
+
+    // icon definitions, all matching definitions are used
+    const iconDefs = computed(() => {
+        return fhem.handleDefs(props.el.icons, ['items', 'icon', 'color'], ['', '', ''], true)
+    })
+
+    const itemIcons = computed(() => {
+        return menuItems.value.map((item) => findItemIcon(item.val, iconDefs.value))
+    })
+
+    const hasIcons = computed(() => {
+        return itemIcons.value.some((def) => def !== null)
+    })
+
+    // own icon of the item, otherwise check mark for the current item or a placeholder to keep the texts aligned
+    function getItemIcon(idx) {
+        const def = itemIcons.value[idx]
+
+        if(def) return fhem.getIcon(def.icon, props.iconmap)
+        if(hasCurrent.value && isCurrent(idx)) return 'mdi-check'
+
+        return hasCurrent.value || hasIcons.value ? 'mdi-blank' : undefined
+    }
+
+    function getItemColor(idx) {
+        return itemIcons.value[idx]?.color || current.value.color
     }
 
     async function loadMenu() {
@@ -145,8 +173,8 @@
                 :key="idx"
                 :value="idx"
                 :active="isCurrent(idx)"
-                :color="current.color"
-                :prepend-icon="hasCurrent ? (isCurrent(idx) ? 'mdi-check' : 'mdi-blank') : undefined"
+                :color="getItemColor(idx)"
+                :prepend-icon="getItemIcon(idx)"
                 :append-icon="item.long ? 'mdi-gesture-tap-hold' : undefined"
                 :class="{ 'fa-menu-long': item.long }"
                 @click="item.long ? null : runItem(item)"

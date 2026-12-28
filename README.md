@@ -554,6 +554,22 @@ Hebt den Menüpunkt farblich hervor, der dem aktuellen Wert entspricht. Verglich
 |`scene-state::%s`|hebt im Menü den Menüpunkt hervor, dessen Text dem Reading `state` des Devices mit dem Devicekey `scene` entspricht|
 |`scene-state::%s:success`|wie oben, die Hervorhebung erfolgt in der Farbe `success`|
 |`tv-input::%s::regExp`|hebt bei einem Reading-Wert wie `TV (HDMI1)` den Menüpunkt `TV` hervor. Die Farbe bleibt dabei leer und damit `primary`|
+### Level Element Menu icons
+Zeigt vor einzelnen Menüpunkten ein eigenes Icon an, z.B. um eine Gruppe von Einträgen kenntlich zu machen. Die betroffenen Menüpunkte werden als Liste angegeben und müssen exakt dem Text des Menüpunktes entsprechen (bei dynamisch erzeugten Menüeinträgen dem Wert von FHEM). Es werden **alle** Definitionen verwendet, deren Bedingungen zutreffen; steht ein Menüpunkt in mehreren Listen, gilt die erste.
+
+Ist ein solcher Menüpunkt der aktuelle (siehe [current](#level-element-menu-current)), bleibt sein Icon anstelle des Häkchens stehen und wird farbig dargestellt.
+
+|Parameter|Default|Beschreibung|
+|---|---|---|
+|reading||siehe Parameter [reading](#konfiguration-der-elemente)|
+|value||siehe Parameter [value](#konfiguration-der-elemente)|
+|items||Liste der Menüpunkte, getrennt durch `,` `|` oder `\n`, in der Regel `%s` (siehe auch [Ersetzungen](#ersetzungen)) [string]|
+|icon||Icon das angezeigt wird (siehe auch [mdi Icons](https://pictogrammers.com/library/mdi/) und [Icon Mapping](#element-iconmap)) [string]|
+|color||Farbe von Icon und Text, wenn der Menüpunkt der aktuelle ist (siehe auch [Farben](#farben)). Ohne Angabe gilt die Farbe aus [current](#level-element-menu-current) [string]|
+
+|Beispiel|Beschreibung|
+|---|---|
+|`bridge-favSpotifyList::%s:mdi-spotify:#1DB954`|zeigt bei allen Menüpunkten, die im Reading `favSpotifyList` stehen, das Spotify-Icon an. Der aktuelle Menüpunkt wird in Spotify-Grün dargestellt|
 ### Level Element Info text
 Zeigt bis zu 3 Texte (text, text2, text3) an. Dabei wird `text` immer über `text2` und `text3` angezeigt. Weiterhin wird `text2` immer links neben `text3` angezeigt.
 

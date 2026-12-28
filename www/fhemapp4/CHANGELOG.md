@@ -1,3 +1,6 @@
+# v4.8.14 (28.12.2026)
+## Menu
+- new property icons: shows an own icon for single menu items (e.g. bridge-favSpotifyList::%s:mdi-spotify:#1DB954), the current item keeps its icon instead of the check mark and is highlighted in the given color
 # v4.8.13 (25.12.2026)
 ## FHEM Module 02_FHEMAPP.pm (v1.2.4)
 - Bugfix: the update package is requested with HTTP/1.1, with HTTP/1.0 the end of the download was often missing
