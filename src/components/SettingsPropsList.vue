@@ -36,12 +36,12 @@
             { type: 'defs', show: ['panels', 'extended.panels', 'templates'], required: true, prop: 'title', def: 'reading:value:title', help: 'element-title', assist: 'props' }
         ],
         info: [
-            { type: 'defs', show: ['panels', 'extended.panels', 'templates'], required: false, prop: 'left1', def: 'reading:value:text:icon:color', help: 'element-info', assist: 'props' },
-            { type: 'defs', show: ['panels', 'extended.panels', 'templates'], required: false, prop: 'left2', def: 'reading:value:text:icon:color', help: 'element-info', assist: 'props' },
-            { type: 'defs', show: ['panels', 'extended.panels', 'templates'], required: false, prop: 'mid1', def: 'reading:value:text:icon:color', help: 'element-info', assist: 'props' },
-            { type: 'defs', show: ['panels', 'extended.panels', 'templates'], required: false, prop: 'mid2', def: 'reading:value:text:icon:color', help: 'element-info', assist: 'props' },
-            { type: 'defs', show: ['panels', 'extended.panels', 'templates'], required: false, prop: 'right1', def: 'reading:value:text:icon:color', help: 'element-info', assist: 'props' },
-            { type: 'defs', show: ['panels', 'extended.panels', 'templates'], required: false, prop: 'right2', def: 'reading:value:text:icon:color', help: 'element-info', assist: 'props' },
+            { type: 'defs', show: ['panels', 'extended.panels', 'templates'], required: false, prop: 'left1', def: 'reading:value:text:icon:color:scroll', help: 'element-info', assist: 'props' },
+            { type: 'defs', show: ['panels', 'extended.panels', 'templates'], required: false, prop: 'left2', def: 'reading:value:text:icon:color:scroll', help: 'element-info', assist: 'props' },
+            { type: 'defs', show: ['panels', 'extended.panels', 'templates'], required: false, prop: 'mid1', def: 'reading:value:text:icon:color:scroll', help: 'element-info', assist: 'props' },
+            { type: 'defs', show: ['panels', 'extended.panels', 'templates'], required: false, prop: 'mid2', def: 'reading:value:text:icon:color:scroll', help: 'element-info', assist: 'props' },
+            { type: 'defs', show: ['panels', 'extended.panels', 'templates'], required: false, prop: 'right1', def: 'reading:value:text:icon:color:scroll', help: 'element-info', assist: 'props' },
+            { type: 'defs', show: ['panels', 'extended.panels', 'templates'], required: false, prop: 'right2', def: 'reading:value:text:icon:color:scroll', help: 'element-info', assist: 'props' },
         ]
     }
 

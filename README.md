@@ -788,6 +788,7 @@ Es wird ein Text und/oder ein Icon in einem der 6 Spalten (left1, left2, mid1, m
 |text||Text der angezeigt wird [string]|
 |icon||Icon das agezeigt wird. (siehe auch [mdi Icons](https://pictogrammers.com/library/mdi/) und [Icon Mapping](#element-iconmap)) [string]|
 |color||legt die Farbe für das Icon fest. (siehe auch [Farben](#farben)) [string]|
+|scroll|false|bei **true** läuft der Text als Laufschrift durch, wenn er zu lang für die Spalte ist, z.B. `player-currentTrack_title::%s:::true` [boolean]|
 # Vorlagen
 Mit **FHEMApp** werden verschiedene [Standardvorlagen](#standardvorlagen) bereitgestellt, welche direkt verwendet werden können.
 

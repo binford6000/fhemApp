@@ -1,3 +1,6 @@
+# v4.8.17 (29.12.2026)
+## Info
+- new option scroll for the info area: a text which is too long for its column runs as a ticker instead of being truncated
 # v4.8.16 (28.12.2026)
 ## Progress
 - without valid times (e.g. TV instead of a track) both times are shown as --:-- together with an empty progress bar
