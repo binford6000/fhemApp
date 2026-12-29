@@ -1,3 +1,6 @@
+# v4.8.18 (29.12.2026)
+## Info
+- ticker text: distance to the following icon or text
 # v4.8.17 (29.12.2026)
 ## Info
 - new option scroll for the info area: a text which is too long for its column runs as a ticker instead of being truncated

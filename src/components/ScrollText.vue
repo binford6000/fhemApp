@@ -87,7 +87,9 @@
         flex-shrink: 1000;
     }
 
+    /* same distance to the next column as on the left side */
     .fa-scroll-text-active {
+        margin-right: 8px;
         text-overflow: clip;
     }
 
