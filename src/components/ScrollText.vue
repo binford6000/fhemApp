@@ -5,18 +5,20 @@
     // or (scroll = true) moves through the line as a ticker.
     defineProps({
         text: [String, Number],
-        scroll: { type: Boolean, default: false }
+        scroll: { type: Boolean, default: false },
+        divider: { type: String, default: '•' }
     })
 
-    // distance between the end and the repeated start of the text (px), speed (px/s)
-    const gap = 48
+    // speed (px/s)
     const speed = 30
 
     const box = ref(null)
     const content = ref(null)
+    const separator = ref(null)
 
     const boxWidth = ref(0)
     const textWidth = ref(0)
+    const separatorWidth = ref(0)
 
     let observer = null
 
@@ -25,7 +27,7 @@
     })
 
     const style = computed(() => {
-        const distance = textWidth.value + gap
+        const distance = textWidth.value + separatorWidth.value
 
         // the text rests for the first 15% of the time, see keyframes
         return {
@@ -39,6 +41,7 @@
 
         boxWidth.value = box.value.clientWidth
         textWidth.value = content.value.offsetWidth
+        separatorWidth.value = separator.value ? separator.value.offsetWidth : 0
     }
 
     // the content only exists if scroll is active
@@ -66,7 +69,7 @@
     <span ref="box" class="fa-scroll-text" :class="{ 'fa-scroll-text-scroll': scroll, 'fa-scroll-text-active': scroll && isTooLong }">
         <span v-if="scroll" class="fa-scroll-text-move" :style="style">
             <span ref="content" class="fa-scroll-text-content">{{ text }}</span>
-            <span v-if="isTooLong" class="fa-scroll-text-copy" :style="{ paddingLeft: gap + 'px' }" aria-hidden="true">{{ text }}</span>
+            <span class="fa-scroll-text-copy" aria-hidden="true"><span ref="separator" class="fa-scroll-text-divider">{{ divider }}</span>{{ text }}</span>
         </span>
         <template v-else>{{ text }}</template>
     </span>
@@ -110,6 +113,17 @@
         top: 0;
         left: 100%;
         white-space: nowrap;
+        visibility: hidden;
+    }
+
+    .fa-scroll-text-active .fa-scroll-text-copy {
+        visibility: visible;
+    }
+
+    /* between the end and the repeated start of the text */
+    .fa-scroll-text-divider {
+        display: inline-block;
+        padding: 0 20px;
     }
 
     .fa-scroll-text-active .fa-scroll-text-move {

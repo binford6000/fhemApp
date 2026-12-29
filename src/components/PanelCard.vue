@@ -176,6 +176,11 @@
         return res
     }
 
+    // scroll: true for the default divider or the characters of an own one, e.g. +++
+    function getDivider(info) {
+        return typeof info.scroll === 'string' && info.scroll !== '' ? info.scroll : undefined
+    }
+
     function getInfoClass(pos) {
         let sections = ['left1', 'left2', 'mid1', 'mid2', 'right1', 'right2'],
             posEl = getInfo(pos),
@@ -266,19 +271,19 @@
         <v-layout style="height:24px">
             <v-system-bar color="secondary">
                 <v-icon v-if="infoLeft1.icon" :icon="infoLeft1.icon" :color="infoLeft1.color"></v-icon>
-                <ScrollText v-if="infoLeft1.text" :key="'left1' + infoLeft1.text" :class="getInfoClass('left1')" :text="infoLeft1.text" :scroll="infoLeft1.scroll === true"></ScrollText>
+                <ScrollText v-if="infoLeft1.text" :key="'left1' + infoLeft1.text" :class="getInfoClass('left1')" :text="infoLeft1.text" :scroll="!!infoLeft1.scroll" :divider="getDivider(infoLeft1)"></ScrollText>
                 <v-icon v-if="infoLeft2.icon" :icon="infoLeft2.icon" :color="infoLeft2.color"></v-icon>
-                <ScrollText v-if="infoLeft2.text" :key="'left2' + infoLeft2.text" :class="getInfoClass('left2')" :text="infoLeft2.text" :scroll="infoLeft2.scroll === true"></ScrollText>
+                <ScrollText v-if="infoLeft2.text" :key="'left2' + infoLeft2.text" :class="getInfoClass('left2')" :text="infoLeft2.text" :scroll="!!infoLeft2.scroll" :divider="getDivider(infoLeft2)"></ScrollText>
                 <v-spacer></v-spacer>
                 <v-icon v-if="infoMid1.icon" :icon="infoMid1.icon" :color="infoMid1.color"></v-icon>
-                <ScrollText v-if="infoMid1.text" :key="'mid1' + infoMid1.text" :class="getInfoClass('mid1')" :text="infoMid1.text" :scroll="infoMid1.scroll === true"></ScrollText>
+                <ScrollText v-if="infoMid1.text" :key="'mid1' + infoMid1.text" :class="getInfoClass('mid1')" :text="infoMid1.text" :scroll="!!infoMid1.scroll" :divider="getDivider(infoMid1)"></ScrollText>
                 <v-icon v-if="infoMid2.icon" :icon="infoMid2.icon" :color="infoMid2.color"></v-icon>
-                <ScrollText v-if="infoMid2.text" :key="'mid2' + infoMid2.text" :class="getInfoClass('mid2')" :text="infoMid2.text" :scroll="infoMid2.scroll === true"></ScrollText>
+                <ScrollText v-if="infoMid2.text" :key="'mid2' + infoMid2.text" :class="getInfoClass('mid2')" :text="infoMid2.text" :scroll="!!infoMid2.scroll" :divider="getDivider(infoMid2)"></ScrollText>
                 <v-spacer></v-spacer>
                 <v-icon v-if="infoRight1.icon" :icon="infoRight1.icon" :color="infoRight1.color"></v-icon>
-                <ScrollText v-if="infoRight1.text" :key="'right1' + infoRight1.text" :class="getInfoClass('right1')" :text="infoRight1.text" :scroll="infoRight1.scroll === true"></ScrollText>
+                <ScrollText v-if="infoRight1.text" :key="'right1' + infoRight1.text" :class="getInfoClass('right1')" :text="infoRight1.text" :scroll="!!infoRight1.scroll" :divider="getDivider(infoRight1)"></ScrollText>
                 <v-icon v-if="infoRight2.icon" :icon="infoRight2.icon" :color="infoRight2.color"></v-icon>
-                <ScrollText v-if="infoRight2.text" :key="'right2' + infoRight2.text" :class="getInfoClass('right2')" :text="infoRight2.text" :scroll="infoRight2.scroll === true"></ScrollText>
+                <ScrollText v-if="infoRight2.text" :key="'right2' + infoRight2.text" :class="getInfoClass('right2')" :text="infoRight2.text" :scroll="!!infoRight2.scroll" :divider="getDivider(infoRight2)"></ScrollText>
             </v-system-bar>
         </v-layout>
     </v-card>

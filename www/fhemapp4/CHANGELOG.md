@@ -1,3 +1,6 @@
+# v4.8.19 (29.12.2026)
+## Info
+- ticker text: divider between the end and the repeated start of the text, default is a bullet, own characters can be set with option scroll (e.g. +++)
 # v4.8.18 (29.12.2026)
 ## Info
 - ticker text: distance to the following icon or text
